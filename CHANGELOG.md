@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Narrow the network policies of the webhook and the restarter to the flows each one needs, as CiliumNetworkPolicies with a NetworkPolicy fallback.
+
 ### Fixed
 
 - CI: push the image to the China registry from `sync-china-registry` (`split-china-push: true`).
