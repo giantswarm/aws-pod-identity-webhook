@@ -31,6 +31,16 @@ spec:
         - ports:
             - port: {{ .Values.ports.webhook | quote }}
               protocol: TCP
+    # The http-irsawebhook probe of irsa-servicemonitors sends an AdmissionReview to the webhook.
+    - fromEndpoints:
+        - matchLabels:
+            io.kubernetes.pod.namespace: kube-system
+            app.kubernetes.io/name: prometheus-blackbox-exporter
+            app.kubernetes.io/instance: prometheus-blackbox-exporter
+      toPorts:
+        - ports:
+            - port: {{ .Values.ports.webhook | quote }}
+              protocol: TCP
     - fromEndpoints:
         - matchLabels:
             io.kubernetes.pod.namespace: kube-system
