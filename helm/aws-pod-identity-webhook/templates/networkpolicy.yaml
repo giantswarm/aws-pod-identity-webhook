@@ -18,6 +18,15 @@ spec:
     # Watches ServiceAccounts and reads its TLS certificate Secret.
     - toEntities:
         - kube-apiserver
+    {{- if eq .Values.provider "capa" }}
+    # With --compose-role-arn it reads the account ID and region from the instance identity document at startup.
+    - toCIDR:
+        - 169.254.169.254/32
+      toPorts:
+        - ports:
+            - port: "80"
+              protocol: TCP
+    {{- end }}
   {{- end }}
   ingress:
   {{- with .Values.ciliumNetworkPolicy.ingress }}
@@ -95,6 +104,14 @@ spec:
       protocol: TCP
     - port: 6443
       protocol: TCP
+  {{- if eq .Values.provider "capa" }}
+  - to:
+    - ipBlock:
+        cidr: 169.254.169.254/32
+    ports:
+    - port: 80
+      protocol: TCP
+  {{- end }}
   ingress:
   - ports:
     - port: {{ .Values.ports.webhook }}
