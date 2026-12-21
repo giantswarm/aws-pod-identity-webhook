@@ -11,6 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - CI: push the image to the China registry from `sync-china-registry` (`split-china-push: true`).
 - Bump `golang.org/x/net` to v0.62.0 for CVE-2026-97045 and CVE-2026-78661, which fail the nancy scan.
+- Bump `k8s.io/*` to v0.37.4, `sigs.k8s.io/controller-runtime` to v0.25.3 and `golang.org/x/net` to v0.64.0 for CVE-2026-124275, CVE-2026-126533, CVE-2026-97044 and CVE-2026-97047, which fail the nancy scan.
 
 ## [2.3.1] - 2026-10-14
 
