@@ -25,6 +25,17 @@ ports:
   webhook: 9443
   metrics: 9999
 
+ciliumNetworkPolicy:
+  # Render CiliumNetworkPolicies. When false, plain NetworkPolicies are rendered instead.
+  enabled: true
+  # Replaces the default egress rules of the webhook when set.
+  egress: []
+  # Replaces the default ingress rules of the webhook when set.
+  ingress: []
+  restarter:
+    # Replaces the default egress rules of the restarter when set.
+    egress: []
+
 resources:
   requests:
     cpu: 100m

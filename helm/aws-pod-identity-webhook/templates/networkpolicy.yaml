@@ -1,3 +1,91 @@
+{{- if .Values.ciliumNetworkPolicy.enabled }}
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: {{ .Values.name }}
+  namespace: {{ .Values.namespace }}
+  labels:
+    {{- include "labels.common" . | nindent 4 }}
+spec:
+  endpointSelector:
+    matchLabels:
+      {{- include "labels.selector" . | nindent 6 }}
+      component: webhook
+  egress:
+  {{- with .Values.ciliumNetworkPolicy.egress }}
+    {{- toYaml . | nindent 4 }}
+  {{- else }}
+    # Watches ServiceAccounts and reads its TLS certificate Secret.
+    - toEntities:
+        - kube-apiserver
+    {{- if eq .Values.provider "capa" }}
+    # With --compose-role-arn it reads the account ID and region from the instance identity document at startup.
+    - toCIDR:
+        - 169.254.169.254/32
+      toPorts:
+        - ports:
+            - port: "80"
+              protocol: TCP
+    {{- end }}
+  {{- end }}
+  ingress:
+  {{- with .Values.ciliumNetworkPolicy.ingress }}
+    {{- toYaml . | nindent 4 }}
+  {{- else }}
+    # Admission requests. The API server can reach the pod from another control plane node.
+    - fromEntities:
+        - kube-apiserver
+        - remote-node
+      toPorts:
+        - ports:
+            - port: {{ .Values.ports.webhook | quote }}
+              protocol: TCP
+    # The http-irsawebhook probe of irsa-servicemonitors sends an AdmissionReview to the webhook.
+    - fromEndpoints:
+        - matchLabels:
+            io.kubernetes.pod.namespace: kube-system
+            app.kubernetes.io/name: prometheus-blackbox-exporter
+            app.kubernetes.io/instance: prometheus-blackbox-exporter
+      toPorts:
+        - ports:
+            - port: {{ .Values.ports.webhook | quote }}
+              protocol: TCP
+    - fromEndpoints:
+        - matchLabels:
+            io.kubernetes.pod.namespace: kube-system
+            app.kubernetes.io/name: alloy
+            app.kubernetes.io/instance: alloy-metrics
+      toPorts:
+        - ports:
+            - port: {{ .Values.ports.metrics | quote }}
+              protocol: TCP
+  {{- end }}
+{{- if .Values.restarter.enabled }}
+---
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: {{ .Values.name }}-restarter
+  namespace: {{ .Values.namespace }}
+  labels:
+    {{- include "labels.common" . | nindent 4 }}
+spec:
+  endpointSelector:
+    matchLabels:
+      {{- include "labels.selector" . | nindent 6 }}
+      component: restarter
+  egress:
+  {{- with .Values.ciliumNetworkPolicy.restarter.egress }}
+    {{- toYaml . | nindent 4 }}
+  {{- else }}
+    # Lists pods and ServiceAccounts and restarts the workloads that miss the IRSA credentials.
+    - toEntities:
+        - kube-apiserver
+  {{- end }}
+  ingress:
+    - {}
+{{- end }}
+{{- else }}
 kind: NetworkPolicy
 apiVersion: networking.k8s.io/v1
 metadata:
@@ -9,15 +97,61 @@ spec:
   podSelector:
     matchLabels:
       {{- include "labels.selector" . | nindent 6 }}
+      component: webhook
   egress:
-  - {}
+  - ports:
+    - port: 443
+      protocol: TCP
+    - port: 6443
+      protocol: TCP
+  {{- if eq .Values.provider "capa" }}
+  - to:
+    - ipBlock:
+        cidr: 169.254.169.254/32
+    ports:
+    - port: 80
+      protocol: TCP
+  {{- end }}
   ingress:
   - ports:
     - port: {{ .Values.ports.webhook }}
       protocol: TCP
+  - from:
+    - namespaceSelector:
+        matchLabels:
+          kubernetes.io/metadata.name: kube-system
+      podSelector:
+        matchLabels:
+          app.kubernetes.io/name: alloy
+          app.kubernetes.io/instance: alloy-metrics
+    ports:
     - port: {{ .Values.ports.metrics }}
       protocol: TCP
   policyTypes:
   - Egress
   - Ingress
+{{- if .Values.restarter.enabled }}
 ---
+kind: NetworkPolicy
+apiVersion: networking.k8s.io/v1
+metadata:
+  name: {{ .Values.name }}-restarter
+  namespace: {{ .Values.namespace }}
+  labels:
+    {{- include "labels.common" . | nindent 4 }}
+spec:
+  podSelector:
+    matchLabels:
+      {{- include "labels.selector" . | nindent 6 }}
+      component: restarter
+  egress:
+  - ports:
+    - port: 443
+      protocol: TCP
+    - port: 6443
+      protocol: TCP
+  policyTypes:
+  - Egress
+  - Ingress
+{{- end }}
+{{- end }}
